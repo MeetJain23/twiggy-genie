@@ -1,0 +1,76 @@
+# Secrets and local settings. Only .env.example may be committed.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+*credentials*.json
+*service-account*.json
+client_secret*.json
+secrets/
+.npmrc
+.netrc
+.pgpass
+.mcp.json
+.cursor/mcp.json
+claude_desktop_config.json
+
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+.yarn/*
+
+# Build output
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Hosting and database tools
+.vercel/
+.neon
+.netlify/
+
+# Database files and dumps
+*.dump
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
+pgdata/
+
+# Tests, evals and logs
+coverage/
+playwright-report/
+test-results/
+evals/tmp/
+*.log
+logs/
+*.har
+
+# Raw archives and personal notes
+*.zip
+*.tar.gz
+*.bundle
+private/
+notes.local.md
+
+# Editors and operating systems
+.vscode/
+.idea/
+.claude/
+CLAUDE.local.md
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
