@@ -1,0 +1,44 @@
+name: Live site
+
+# Runs only when a maintainer starts it by hand, so pull requests never see the secrets.
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: What to run
+        type: choice
+        options: [prepare-database, contract-tests]
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apply migrations and load the dataset
+        if: inputs.task == 'prepare-database'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+        run: npm run db:migrate && npm run db:seed
+      - name: Test the deployed MCP server
+        if: inputs.task == 'contract-tests'
+        env:
+          TWIGGY_URL: ${{ vars.TWIGGY_URL }}
+        run: |
+          test -n "$TWIGGY_URL" || { echo "Set the repository variable TWIGGY_URL first."; exit 1; }
+          npm run test:contract
