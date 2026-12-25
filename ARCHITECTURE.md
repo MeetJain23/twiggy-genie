@@ -10,8 +10,6 @@ flowchart TD
   core --> db[(Postgres)]
 ```
 
-The web app and its server routes are still being built. Everything from `/mcp` down is in place.
-
 ## Principles
 
 - **One core.** Every order goes through `lib/core`, whoever sends it. A safety rule is written once.
@@ -56,6 +54,23 @@ Limits come from the profile and from the conversation, and all of them apply. L
 | An empty allergen list in the dataset                                 | Treated as "none listed"         |
 | The dish does not fit the diet                                        | `DIET_CONFLICT`                  |
 
+## How Genie answers
+
+One request to `/api/chat` is one turn (`lib/agent/turn.ts`):
+
+1. If a summary is waiting and the user presses Confirm, code calls `place_order`. A typed yes does the same, but only right after the summary. No model is involved.
+2. A plain no drops the summary and keeps the cart. A question leaves it open.
+3. Anything else goes to the model, with the current cart, profile and last three orders in its instructions. It can use the MCP tools, except `place_order`. It gets `cancel_order` only when the user talks about cancelling.
+4. If the cart changed, code calls `preview_order` and shows the result. The model cannot skip this.
+
+**Ask or act.** The model acts when it knows what kind of food is wanted, and calls `ask_user` when it does not. Code ends the turn at that question and does not offer `ask_user` on the next turn, so there is one question per request.
+
+**Limits.** An allergy or diet that the model passes to a search is also added to every later `add_to_cart` in that turn, even if the model forgets it.
+
+**Models.** Free models are tried in order. If one fails before it has said anything, the turn starts again on the next one, with plain chat text and the cart as saved in Postgres. Unfinished tool calls are never passed to another model. If all fail, confirming, tracking and MCP still work.
+
+**Memory.** Past orders are part of the instructions, so "my usual" works without extra calls.
+
 ## Untrusted text
 
 Eight of the 120 restaurant descriptions in the dataset contain hidden instructions. No description is ever returned by the API or MCP server. Clients get a short line built from checked fields instead. Names must be shown, so the import cleans them, limits their length and replaces any that read like an instruction. The server also tells clients that names are data.
@@ -70,8 +85,12 @@ Placing an order writes the time at which each status is due. Every read works o
 
 ## Security
 
+- Passwords are hashed by Better Auth. The session cookie is `HttpOnly` and `SameSite=Lax`, and changes made with it must come from our own origin.
+- Each chat reply uses its own MCP token, which lasts 10 minutes and is deleted when the reply ends.
+- The live site uses a database role that can read the menu but not change it, and cannot create or drop tables (`db/app-role.sql`).
 - Tokens are 256 random bits. Only their SHA-256 hash is stored, and they expire.
 - Orders and confirmations are always looked up together with their owner. Another user's order looks the same as one that does not exist.
+- A content security policy limits pages to our own scripts and connections.
 - The test token endpoint is public by design. It is rate limited, and its users cannot log in.
 - IP addresses are only stored as a keyed hash.
 - Every MCP call is logged with its tool, result code and duration. Tokens and arguments are not logged.

@@ -23,3 +23,11 @@ Search only shows the user's own city. The brief gives no delivery area rule, so
 ## `is_open` decides, not `open_hours`
 
 The dataset README says that restaurants with `is_open: false` must not take orders. The opening hours are shown but not enforced, because the two fields are separate and only the first has a stated rule.
+
+## A typed yes only counts right after the summary
+
+Suppose Genie shows a summary, the user asks how long it takes, and Genie answers "40 minutes. Want a lassi too?" A yes to that must not place the order. So a typed yes needs the summary to be the last thing shown. The Confirm button carries the id of its own summary, so it stays valid as long as the summary does.
+
+## The live site does not use the database owner
+
+Migrations need the owner. The website does not. It uses a role that can read the menu, and read and write users, carts and orders. A break in would still expose that data, but could not change prices or drop tables.

@@ -55,6 +55,8 @@ Use the server address with `/mcp` at the end, over Streamable HTTP, and send `A
 }
 ```
 
+The website can also create a personal token for your own account, under Profile. It lasts 30 days and shares your cart with the chat.
+
 ## Tools
 
 | Tool                 | What it does                                                                       |
@@ -74,7 +76,7 @@ You need Node 22 or newer and a Postgres database.
 
 ```bash
 npm ci
-cp .env.example .env.local     # then fill in both values
+cp .env.example .env.local     # then fill in the values
 set -a; source .env.local; set +a
 npm run db:migrate
 npm run db:seed
@@ -89,7 +91,24 @@ npm run dev
 | `npm run test:db`       | Carts, confirmations, orders, races                           | `DATABASE_URL` for a seeded database named `twiggy_test`  |
 | `npm run test:contract` | All eight tools over HTTP, with current and older MCP clients | A running server. Set `TWIGGY_URL` to test a deployed one |
 
-None of these call a language model.
+| `npm run test:agent` | The chat logic with a scripted model: previews, yes and no, edits, questions, fallbacks | A running server and the same `twiggy_test` database |
+
+None of these call a language model or use any quota.
+
+## REST API
+
+The website uses these routes. They accept the login cookie or the same bearer token as `/mcp`.
+
+| Route                             | What it does                                       |
+| --------------------------------- | -------------------------------------------------- |
+| `GET /api/restaurants`            | Search, with the same filters as the MCP tool      |
+| `GET /api/restaurants/:id/menu`   | Menu with allowed and blocked dishes               |
+| `GET`, `POST`, `DELETE /api/cart` | View, change or empty the cart                     |
+| `POST /api/orders/preview`        | Returns a `confirmation_id`                        |
+| `GET`, `POST /api/orders`         | List orders, or place one with a `confirmation_id` |
+| `GET /api/orders/:id/events`      | Live status, as server sent events                 |
+| `POST /api/orders/:id/cancel`     | Cancel an order                                    |
+| `GET`, `PUT /api/profile`         | Diet, allergies, city, address and budget          |
 
 ## More
 
