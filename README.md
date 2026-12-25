@@ -14,4 +14,85 @@ Built for India AI Open, Round 2 (AI Engineer track).
 
 ## Status
 
-In progress. Setup steps, test results and eval numbers will be added here as each part is finished.
+| Part                               | State                                         |
+| ---------------------------------- | --------------------------------------------- |
+| Commerce core                      | Done and tested                               |
+| MCP server and test token endpoint | Done and tested locally                       |
+| Login, profile and the Genie chat  | In progress                                   |
+| Agent evals                        | Not started, so there are no eval numbers yet |
+
+## Get a test token
+
+```bash
+curl -X POST http://localhost:3000/api/eval/token \
+  -H "content-type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+The answer is `{"token":"twg_..."}`. Each call creates a new, separate user. The token works for seven days.
+
+- `diet` is `veg`, `jain`, `eggetarian` or `nonveg`.
+- `allergens` accepts everyday words. "Groundnuts" becomes `peanut`.
+- `city` is Bengaluru, Chennai, Delhi, Hyderabad, Mumbai or Pune. The user gets one fixed, simulated address in the centre of that city.
+- `budget` is in rupees and optional.
+
+## Connect an MCP client
+
+Use the server address with `/mcp` at the end, over Streamable HTTP, and send `Authorization: Bearer twg_...`.
+
+**MCP Inspector:** run `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, then enter the address and the header.
+
+**Cursor**, in `.cursor/mcp.json` (this file is git ignored, because it holds your token):
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "http://localhost:3000/mcp",
+      "headers": { "Authorization": "Bearer twg_..." }
+    }
+  }
+}
+```
+
+## Tools
+
+| Tool                 | What it does                                                                       |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| `search_restaurants` | Open restaurants in the user's city, each with up to three safe dishes             |
+| `get_menu`           | A full menu that says which dishes are allowed, and why not                        |
+| `add_to_cart`        | Adds, changes, removes or swaps a dish                                             |
+| `view_cart`          | Items, total, delivery time and limits                                             |
+| `preview_order`      | Shows the final order and returns a `confirmation_id`                              |
+| `place_order`        | Needs that `confirmation_id`. Totals above ₹2,000 or over budget need a second one |
+| `track_order`        | Current status and timeline                                                        |
+| `cancel_order`       | Works until cooking starts                                                         |
+
+## Run it locally
+
+You need Node 22 or newer and a Postgres database.
+
+```bash
+npm ci
+cp .env.example .env.local     # then fill in both values
+set -a; source .env.local; set +a
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+## Tests
+
+| Command                 | What it checks                                                | Needs                                                     |
+| ----------------------- | ------------------------------------------------------------- | --------------------------------------------------------- |
+| `npm test`              | Diet and allergy rules, search, delivery time, dataset        | Nothing                                                   |
+| `npm run test:db`       | Carts, confirmations, orders, races                           | `DATABASE_URL` for a seeded database named `twiggy_test`  |
+| `npm run test:contract` | All eight tools over HTTP, with current and older MCP clients | A running server. Set `TWIGGY_URL` to test a deployed one |
+
+None of these call a language model.
+
+## More
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit together
+- [DECISIONS.md](DECISIONS.md): choices that could have gone another way, and why
+- [data/README.md](data/README.md): the dataset, which contains prompt injections on purpose
