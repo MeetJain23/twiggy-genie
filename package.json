@@ -16,6 +16,7 @@
     "test": "vitest run tests/unit",
     "test:db": "vitest run tests/db",
     "test:contract": "vitest run tests/contract",
+    "test:agent": "vitest run tests/agent",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx db/migrate.ts",
     "db:seed": "tsx db/seed.ts"
@@ -25,6 +26,7 @@
     "@ai-sdk/groq": "4.0.102",
     "@ai-sdk/mcp": "2.0.122",
     "@ai-sdk/react": "4.0.216",
+    "@fontsource-variable/instrument-sans": "6.0.0",
     "@modelcontextprotocol/server": "2.6.0",
     "ai": "7.1.20",
     "better-auth": "1.7.32",
