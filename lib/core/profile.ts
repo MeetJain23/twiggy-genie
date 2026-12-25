@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import type { Queryable } from "@/db/client";
 import { cities, profiles } from "@/db/schema";
+import { normalizeAllergens } from "@/lib/guard/allergens";
 import type { Diet } from "@/lib/guard/rules";
 import type { Point } from "./eta";
-import { CoreError } from "./result";
+import { CoreError, toInr, toPaise } from "./result";
 
 export type Profile = {
   userId: string;
@@ -51,4 +52,47 @@ export async function getProfile(q: Queryable, userId: string): Promise<Profile>
     city: row.city,
     location: row.lat !== null && row.lng !== null ? { lat: row.lat, lng: row.lng } : null,
   };
+}
+
+export type ProfileInput = {
+  diet: Diet;
+  allergens: string[];
+  city: string;
+  address: string;
+  budget_inr: number | null;
+};
+
+export const profileView = (p: Profile) => ({
+  diet: p.diet,
+  allergens: p.allergens,
+  city: p.city,
+  address: p.address,
+  budget_inr: p.budgetPaise === null ? null : toInr(p.budgetPaise),
+});
+
+/** Only the website calls this. No MCP tool can change a profile. */
+export async function saveProfile(q: Queryable, userId: string, input: ProfileInput) {
+  const city = await findCity(q, input.city);
+  if (!city.location) {
+    throw new CoreError(
+      "CITY_NOT_SERVED",
+      `Twiggy is not in ${city.name}.`,
+      "Choose another city.",
+    );
+  }
+  const values = {
+    diet: input.diet,
+    allergens: normalizeAllergens(input.allergens),
+    budgetPaise: input.budget_inr === null ? null : toPaise(input.budget_inr),
+    address: input.address,
+    city: city.name,
+    lat: city.location.lat,
+    lng: city.location.lng,
+    updatedAt: new Date(),
+  };
+  await q
+    .insert(profiles)
+    .values({ userId, ...values })
+    .onConflictDoUpdate({ target: profiles.userId, set: values });
+  return profileView(await getProfile(q, userId));
 }

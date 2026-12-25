@@ -1,9 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, like } from "drizzle-orm";
 import type { Database, Queryable } from "@/db/client";
 import { mcpTokens, profiles, user } from "@/db/schema";
 import { findCity } from "@/lib/core/profile";
-import { toPaise } from "@/lib/core/result";
+import { CoreError, toPaise } from "@/lib/core/result";
 import { normalizeAllergens } from "@/lib/guard/allergens";
 import type { Diet } from "@/lib/guard/rules";
 
@@ -58,4 +58,62 @@ export async function createEvalUser(db: Database, input: EvalProfile) {
     });
     return { userId: id, token: await issueToken(tx, id, "eval", EVAL_TOKEN_DAYS) };
   });
+}
+
+const ID_LENGTH = 16;
+const USER_TOKEN_DAYS = 30;
+const MAX_TOKENS = 5;
+
+/** The user's own MCP tokens. The id is a short piece of the hash and cannot be used to sign in. */
+export async function listTokens(q: Queryable, userId: string) {
+  const rows = await q
+    .select()
+    .from(mcpTokens)
+    .where(
+      and(
+        eq(mcpTokens.userId, userId),
+        eq(mcpTokens.label, "personal"),
+        isNull(mcpTokens.revokedAt),
+        gt(mcpTokens.expiresAt, new Date()),
+      ),
+    )
+    .orderBy(desc(mcpTokens.createdAt));
+  return rows.map((r) => ({
+    id: r.tokenHash.slice(0, ID_LENGTH),
+    created_at: r.createdAt.toISOString(),
+    expires_at: r.expiresAt.toISOString(),
+  }));
+}
+
+export async function createPersonalToken(db: Database, userId: string) {
+  if ((await listTokens(db, userId)).length >= MAX_TOKENS) {
+    throw new CoreError(
+      "TOKEN_LIMIT",
+      `You already have ${MAX_TOKENS} tokens.`,
+      "Remove one of them first.",
+    );
+  }
+  return issueToken(db, userId, "personal", USER_TOKEN_DAYS);
+}
+
+export async function revokeToken(q: Queryable, userId: string, id: string) {
+  if (!/^[0-9a-f]{16}$/.test(id)) return;
+  await q
+    .update(mcpTokens)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(mcpTokens.userId, userId), like(mcpTokens.tokenHash, `${id}%`)));
+}
+
+/** A short lived token for one chat reply, so Genie uses /mcp like any other client. */
+export async function withTurnToken<T>(
+  db: Database,
+  userId: string,
+  work: (token: string) => Promise<T>,
+) {
+  const token = await issueToken(db, userId, "genie", 10 / (24 * 60));
+  try {
+    return await work(token);
+  } finally {
+    await db.delete(mcpTokens).where(eq(mcpTokens.tokenHash, hashToken(token)));
+  }
 }

@@ -200,6 +200,15 @@ async function emptyCart(tx: Transaction, cartId: string) {
     .where(eq(carts.id, cartId));
 }
 
+/** Empties the cart at the user's own request, from the website only. */
+export async function clearCart(db: Database, userId: string) {
+  return db.transaction(async (tx) => {
+    const state = await loadCart(tx, userId, true);
+    await emptyCart(tx, state.cart.id);
+    return cartView(await loadCart(tx, userId));
+  });
+}
+
 export async function trackOrder(q: Queryable, userId: string, orderId?: string, now = new Date()) {
   const [row] = await q
     .select({ order: orders, restaurant: restaurants.name })
@@ -266,4 +275,14 @@ export async function cancelOrder(db: Database, userId: string, orderId: string,
     await tx.update(orders).set({ cancelledAt: now }).where(eq(orders.id, orderId));
     return trackOrder(tx, userId, orderId, now);
   });
+}
+
+export async function recentOrders(q: Queryable, userId: string, limit = 10, now = new Date()) {
+  const rows = await q
+    .select({ id: orders.id })
+    .from(orders)
+    .where(eq(orders.userId, userId))
+    .orderBy(desc(orders.placedAt))
+    .limit(limit);
+  return Promise.all(rows.map((row) => trackOrder(q, userId, row.id, now)));
 }
