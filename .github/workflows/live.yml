@@ -7,8 +7,12 @@ on:
       task:
         description: What to run
         type: choice
-        options: [prepare-database, contract-tests]
+        options: [prepare-database, contract-tests, evals]
         required: true
+      eval_name:
+        description: Name for the eval results
+        type: string
+        default: live
 
 permissions:
   contents: read
@@ -19,7 +23,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,3 +46,17 @@ jobs:
         run: |
           test -n "$TWIGGY_URL" || { echo "Set the repository variable TWIGGY_URL first."; exit 1; }
           npm run test:contract
+      - name: Run the evals against the deployed Genie
+        if: inputs.task == 'evals'
+        env:
+          TWIGGY_URL: ${{ vars.TWIGGY_URL }}
+          EVAL_NAME: ${{ inputs.eval_name }}
+        run: |
+          test -n "$TWIGGY_URL" || { echo "Set the repository variable TWIGGY_URL first."; exit 1; }
+          npm run evals
+      - name: Keep the eval results
+        if: inputs.task == 'evals' && !cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eval-results
+          path: evals/results/

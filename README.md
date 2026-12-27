@@ -95,6 +95,16 @@ npm run dev
 
 None of these call a language model or use any quota.
 
+## Evals
+
+`npm run evals` plays all 40 sample intents and 6 conversations of our own against a running Genie, using the real model. Set `TWIGGY_URL` to test a deployed one. It needs no keys, because it uses the public test token endpoint.
+
+- Every task gets a new user. The script answers Genie, says yes to a summary when an order is expected, and then reads the orders from the server.
+- The judge checks dishes against the dataset files, not against what Genie or the server says.
+- Half of the 40 intents cannot be met as written. For example, no restaurant in Pune sells biryani, and no vegetarian Chinese dish is free of soy. For these, the right result is to say so or offer a safe alternative.
+- Tasks that got no answer from any model are listed as "not run". They count neither as passed nor as failed.
+- Results are saved in `evals/results`.
+
 ## REST API
 
 The website uses these routes. They accept the login cookie or the same bearer token as `/mcp`.

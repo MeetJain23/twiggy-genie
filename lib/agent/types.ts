@@ -9,6 +9,8 @@ export type ToolTrace = {
   status: "running" | "done" | "refused";
   /** One readable line, such as "9 safe dishes at 5 open restaurants". */
   summary: string;
+  /** The refusal code, when the server said no. */
+  code?: string;
   input: unknown;
 };
 

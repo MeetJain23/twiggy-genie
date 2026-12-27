@@ -98,7 +98,6 @@ function Conversation({
   });
   const busy = status === "submitted" || status === "streaming";
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll whenever the messages change
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [messages]);

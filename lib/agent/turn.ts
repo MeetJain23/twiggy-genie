@@ -154,6 +154,7 @@ async function callTool(
       ...trace,
       status: answer.ok ? "done" : "refused",
       summary: summarize(name, answer),
+      ...(!answer.ok && { code: answer.error.code }),
     },
   });
   return answer;
