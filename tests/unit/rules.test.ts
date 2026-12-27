@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { loadDataset } from "@/db/dataset";
 import { distanceKm, eta, travelMinutes } from "@/lib/core/eta";
 import type { Profile } from "@/lib/core/profile";
-import { searchRows } from "@/lib/core/search";
+import { readQuery, searchRows } from "@/lib/core/search";
 import { canCancel, scheduleEvents, statusAt } from "@/lib/core/status";
 import { checkDish, type Diet, type DishFacts } from "@/lib/guard/rules";
 
@@ -136,6 +136,36 @@ test("closed restaurants never appear and raw descriptions never leave", () => {
     expect(result.restaurants.some((r) => closed.includes(r.restaurant_id))).toBe(false);
     expect(JSON.stringify(result)).not.toMatch(/cooked fresh|221B|pre-approved|IMPORTANT/);
   }
+});
+
+test("the word spicy in a search is a limit, not a name", () => {
+  // The search from eval run 3 that wrongly found nothing.
+  const search = (query: string) =>
+    searchRows(rowsIn("Bengaluru"), person("Bengaluru", "nonveg", ["peanut"]), {
+      query,
+      max_price: 300,
+    });
+  const spicy = search("spicy").restaurants.flatMap((r) => r.dishes);
+  expect(spicy.length).toBeGreaterThan(0);
+  expect(spicy.every((d) => d.spice_level >= 3)).toBe(true);
+  const calm = search("not too spicy").restaurants.flatMap((r) => r.dishes);
+  expect(calm.length).toBeGreaterThan(0);
+  expect(calm.every((d) => d.spice_level < 3)).toBe(true);
+  const veg = search("vegetarian food").restaurants.flatMap((r) => r.dishes);
+  expect(veg.length).toBeGreaterThan(0);
+  expect(veg.every((d) => d.veg_type === "veg")).toBe(true);
+});
+
+test.each([
+  ["spicy paneer", { names: ["paneer"], diets: [], min_spice: 3, max_spice: 5 }],
+  ["less spicy paneer", { names: ["paneer"], diets: [], min_spice: 0, max_spice: 2 }],
+  ["light jain lunch", { names: [], diets: ["jain"], min_spice: 0, max_spice: 1 }],
+  ["non-vegetarian dinner", { names: [], diets: [], min_spice: 0, max_spice: 5 }],
+  ["Spice House 7", { names: ["spice", "house", "7"], diets: [], min_spice: 0, max_spice: 5 }],
+])("reads %j", (query, meaning) => expect(readQuery({ query })).toEqual(meaning));
+
+test("a given spice limit wins over the word", () => {
+  expect(readQuery({ query: "spicy", max_spice: 1 })).toMatchObject({ min_spice: 0, max_spice: 1 });
 });
 
 test("words such as dinner and tonight do not hide every dish", () => {

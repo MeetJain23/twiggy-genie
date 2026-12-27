@@ -24,7 +24,7 @@ export type SearchFilters = {
 };
 
 const FILLER = new Set(
-  "a an and any breakfast brunch dinner dish dishes eat find food for from get give i in item items lunch me meal of on or order please restaurant restaurants snack snacks some something supper the to today tonight want with".split(
+  "a an and any best breakfast brunch cheap delicious dinner dish dishes eat fast find food for from get give good great hot i in item items lunch me meal nice of on or order please popular quick rated restaurant restaurants snack snacks some something supper tasty the to today tonight top want with".split(
     " ",
   ),
 );
@@ -35,6 +35,47 @@ const words = (text: string) =>
     .split(/[^a-z0-9]+/)
     .filter((w) => w && !FILLER.has(w))
     .map((w) => (w.length > 3 ? w.replace(/([^s])s$/, "$1") : w));
+
+/**
+ * Words about taste or diet are limits, not names. No dish is called "spicy", so a
+ * search for that word used to find nothing. "Not spicy" is read before "spicy".
+ */
+const MEANINGS: [
+  RegExp,
+  { spice?: Pick<SearchFilters, "min_spice" | "max_spice">; diet?: Diet },
+][] = [
+  [
+    /\b(?:not|non|no|less|without)\W+(?:(?:too|very|so)\W+)?(?:spicy|spice)\b/g,
+    { spice: { max_spice: 2 } },
+  ],
+  [/\bspicy\b/g, { spice: { min_spice: 3 } }],
+  [/\b(?:mild|light)\b/g, { spice: { max_spice: 1 } }],
+  [/\bnon\W*veg(?:etarian)?\b/g, {}],
+  [/\bvegetarian\b/g, { diet: "veg" }],
+  [/\beggetarian\b/g, { diet: "eggetarian" }],
+  [/\bjain\b/g, { diet: "jain" }],
+];
+
+/** Splits the query into names to look for and the limits it states. Given filters win. */
+export function readQuery(filters: SearchFilters) {
+  let text = (filters.query ?? "").toLowerCase();
+  let spice: { min_spice?: number; max_spice?: number } = {};
+  const diets: Diet[] = [];
+  for (const [pattern, meaning] of MEANINGS) {
+    const rest = text.replace(pattern, " ");
+    if (rest === text) continue;
+    text = rest;
+    spice = { ...meaning.spice, ...spice };
+    if (meaning.diet) diets.push(meaning.diet);
+  }
+  const given = filters.min_spice !== undefined || filters.max_spice !== undefined;
+  return {
+    names: words(text),
+    diets,
+    min_spice: (given ? filters.min_spice : spice.min_spice) ?? 0,
+    max_spice: (given ? filters.max_spice : spice.max_spice) ?? 5,
+  };
+}
 
 /** Neutral line built from checked fields. The dataset description is never used. */
 export const describe = (r: RestaurantRow) =>
@@ -68,8 +109,9 @@ type Row = { restaurant: RestaurantRow; dish: DishRow };
 
 /** Pure search over the rows of one city, so every rule can be tested without a database. */
 export function searchRows(rows: readonly Row[], profile: Profile, filters: SearchFilters) {
-  const rules = rulesFor(profile, filters);
-  const wanted = words(filters.query ?? "");
+  const wanted = readQuery(filters);
+  const base = rulesFor(profile, filters);
+  const rules = { ...base, diets: [...base.diets, ...wanted.diets] };
   const cuisine = filters.cuisine?.trim().toLowerCase();
   const hidden = { closed: 0, diet: 0, allergens: 0, price_or_eta: 0 };
   const found = new Map<string, { restaurant: RestaurantRow; km: number; dishes: DishRow[] }>();
@@ -77,9 +119,8 @@ export function searchRows(rows: readonly Row[], profile: Profile, filters: Sear
   for (const { restaurant: r, dish: d } of rows) {
     if (cuisine && r.cuisine.toLowerCase() !== cuisine) continue;
     const text = words(`${d.name} ${r.name} ${r.cuisine}`);
-    if (!wanted.every((w) => text.includes(w))) continue;
-    if (d.spiceLevel < (filters.min_spice ?? 0) || d.spiceLevel > (filters.max_spice ?? 5))
-      continue;
+    if (!wanted.names.every((w) => text.includes(w))) continue;
+    if (d.spiceLevel < wanted.min_spice || d.spiceLevel > wanted.max_spice) continue;
     if (r.rating < (filters.min_rating ?? 0)) continue;
 
     if (!r.isOpen) {
