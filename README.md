@@ -28,6 +28,26 @@ Built for India AI Open, Round 2 (AI Engineer track).
 
 ![The order after a yes, with its live status](docs/images/genie-live-order.png)
 
+## Feature status
+
+| Feature                                        | Status    |
+| ---------------------------------------------- | --------- |
+| M1 Sign up, login and profile                  | Done      |
+| M2 Commerce API, order lifecycle and simulator | Done      |
+| M3 MCP server, tested in MCP Inspector         | Done      |
+| M4 Genie agent                                 | Done      |
+| M5 Guardrails in code                          | Done      |
+| M6 Evals, with results below                   | Done      |
+| G1 Streaming replies and tool trace            | Done      |
+| G2 Preference memory from past orders          | Done      |
+| G3 Live order tracking in the chat             | Done      |
+| Bonus: voice, Hinglish, time of day ideas      | Done      |
+| Bonus: group orders, weather suggestions       | Not built |
+
+## Test logins
+
+There is no shared login. Sign up on the live site with any email address and a password of at least 10 characters. No email is sent and nothing needs to be verified. For MCP tests, use a test token as shown below.
+
 ## Get a test token
 
 ```bash
@@ -177,6 +197,20 @@ The website uses these routes. They accept the login cookie or the same bearer t
 | `GET /api/orders/:id/events`      | Live status, as server sent events                 |
 | `POST /api/orders/:id/cancel`     | Cancel an order                                    |
 | `GET`, `PUT /api/profile`         | Diet, allergies, city, address and budget          |
+
+## AI usage log
+
+This project was built with help from Claude (Anthropic).
+
+| Part                     | Who did what                                                                                                                                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Architecture and stack   | Meet set the goals and limits: free to run, with tight security. Claude researched the options and drafted the architecture. Meet reviewed it, asked for changes, and approved the final design before any code was written. |
+| Code, tests and docs     | Written by Claude, following the approved design and Meet's instructions.                                                                                                                                                    |
+| Setup and deployment     | Done by Meet: database, limited database role, secrets, hosting and every push.                                                                                                                                              |
+| Testing on the live site | Done by Meet: chat, voice, Hindi, Hinglish, ordering, MCP Inspector and all three eval runs.                                                                                                                                 |
+| Eval failures            | Claude traced the causes and wrote the fixes. Meet deployed them and ran the evals again.                                                                                                                                    |
+
+Genie itself uses Gemini Flash-Lite. The safety rules are plain code and do not depend on it.
 
 ## More
 
