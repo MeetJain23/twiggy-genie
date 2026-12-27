@@ -322,12 +322,8 @@ fieldset {
   border-inline-start: 2px solid var(--line);
   list-style: none;
 }
-.trace code {
+.trace small {
   display: block;
-  overflow-x: auto;
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: #e2e8e1;
   font-size: 12.5px;
 }
 .trace .refused {

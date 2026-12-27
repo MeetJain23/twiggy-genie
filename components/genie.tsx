@@ -289,22 +289,26 @@ function Bubble({
   );
 }
 
+/** Ids mean nothing to a reader, so only the choices are shown, such as "max price: 150". */
+const choices = (input: unknown) =>
+  Object.entries(input ?? {})
+    .filter(([key]) => !key.endsWith("_id"))
+    .map(([key, value]) => `${key.replaceAll("_", " ")}: ${[value].flat().join(", ")}`)
+    .join(", ");
+
+/** One quiet line that stays closed until the reader opens it. */
 function Trace({ tools }: { tools: ToolTrace[] }) {
   const running = tools.find((t) => t.status === "running");
   return (
     <details className="trace">
       <summary className={running ? "waiting" : ""}>
-        {running
-          ? `${TOOL_LABELS[running.name] ?? running.name}...`
-          : `${tools.length} ${tools.length === 1 ? "step" : "steps"}: ${tools.at(-1)?.summary}`}
+        {running ? `${TOOL_LABELS[running.name] ?? running.name}...` : "How Genie did this"}
       </summary>
       <ol>
         {tools.map((t, i) => (
           <li key={`${t.name}-${i.toString()}`} className={t.status}>
             {TOOL_LABELS[t.name] ?? t.name}. {t.summary}
-            <code>
-              {t.name} {JSON.stringify(t.input)}
-            </code>
+            <small>{[t.name, choices(t.input)].filter(Boolean).join(" with ")}</small>
           </li>
         ))}
       </ol>
