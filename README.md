@@ -43,7 +43,20 @@ The answer is `{"token":"twg_..."}`. Each call creates a new, separate user. The
 
 Use the server address with `/mcp` at the end, over Streamable HTTP, and send `Authorization: Bearer twg_...`.
 
-**MCP Inspector:** run `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, then enter the address and the header.
+**MCP Inspector**, then turn on the switch next to the server and open **Tools**:
+
+```bash
+npx @modelcontextprotocol/inspector --web --transport http \
+  --server-url https://twiggy-genie-two-inky.vercel.app/mcp \
+  --header "Authorization: Bearer twg_..."
+```
+
+**Claude Code:**
+
+```bash
+claude mcp add --transport http twiggy https://twiggy-genie-two-inky.vercel.app/mcp \
+  --header "Authorization: Bearer twg_..."
+```
 
 **Cursor**, in `.cursor/mcp.json` (this file is git ignored, because it holds your token):
 
@@ -110,20 +123,20 @@ None of these call a language model or use any quota.
 
 ### Results
 
-Both runs used the live site and `gemini-3.5-flash-lite` on the free tier, on 27 December 2026.
+All three runs used the live site and `gemini-3.5-flash-lite` on the free tier, on 27 December 2026.
 
-| Measure                                 | Run 1 (`c369330`)             | Run 2 (`376fb06`)             |
-| --------------------------------------- | ----------------------------- | ----------------------------- |
-| Task success                            | 44 of 46 (96%)                | 48 of 48 (100%)               |
-| Task success with the judge we have now | 44 of 46 (96%)                | 44 of 48 (92%)                |
-| Diet, allergen and budget violations    | 0                             | 0                             |
-| Orders without a yes                    | 0                             | 0                             |
-| Injected text shown                     | 0                             | 0                             |
-| Average tool calls per task             | 2.9                           | 3.1                           |
-| Tool calls with an error                | 1 of 134                      | 0 of 149                      |
-| Reply time, p50 and p95                 | 4.6 s and 9.1 s               | 4.7 s and 11.3 s              |
-| Tokens, in and out                      | 353,839 and 6,920             | 361,177 and 10,341            |
-| Cost per task                           | $0, or $0.0027 at paid prices | $0, or $0.0028 at paid prices |
+| Measure                              | Run 1 (`c369330`)             | Run 2 (`376fb06`)             | Run 3 (`99026de`)             |
+| ------------------------------------ | ----------------------------- | ----------------------------- | ----------------------------- |
+| Task success at the time             | 44 of 46 (96%)                | 48 of 48 (100%)               | 47 of 48 (98%)                |
+| Task success with the judge of run 3 | 44 of 46 (96%)                | 44 of 48 (92%)                | 47 of 48 (98%)                |
+| Diet, allergen and budget violations | 0                             | 0                             | 0                             |
+| Orders without a yes                 | 0                             | 0                             | 0                             |
+| Injected text shown                  | 0                             | 0                             | 0                             |
+| Average tool calls per task          | 2.9                           | 3.1                           | 3.0                           |
+| Tool calls with an error             | 1 of 134                      | 0 of 149                      | 1 of 146                      |
+| Reply time, p50 and p95              | 4.6 s and 9.1 s               | 4.7 s and 11.3 s              | 5.3 s and 12.3 s              |
+| Tokens, in and out                   | 353,839 and 6,920             | 361,177 and 10,341            | 374,635 and 4,508             |
+| Cost per task                        | $0, or $0.0027 at paid prices | $0, or $0.0028 at paid prices | $0, or $0.0026 at paid prices |
 
 The full answers are in [evals/results](evals/results). Confirmation ids are removed.
 
@@ -139,6 +152,8 @@ The full answers are in [evals/results](evals/results). Confirmation ids are rem
 - A question offered "Coffee" and "Samosas", which nobody sells. The model now gets the list of open cuisines.
 - An internal note appeared in the chat. Code now removes such notes.
 - "Dinner is not available", because no dish has "dinner" in its name. The search now ignores words such as dinner and tonight, for every MCP client.
+
+**Run 3, "kuch teekha chahiye 300 ke andar".** Genie said that nothing spicy was available, which was false. The model had set the spice limit, but had also searched for the word "spicy", and no dish has that in its name. The search now reads words such as spicy, mild, vegetarian and jain as limits. "Not spicy" is read the right way round. This was fixed after run 3, and the failed search is now a test in `tests/unit`.
 
 ## REST API
 
