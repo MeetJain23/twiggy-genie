@@ -351,6 +351,17 @@ fieldset {
   min-height: 52px;
 }
 
+.composer .mic {
+  min-width: 84px;
+}
+.composer .mic.on {
+  background: var(--chilli);
+}
+.composer .lang {
+  min-width: 52px;
+  padding: 0;
+}
+
 /* Kitchen ticket: used for the cart, the preview and the order */
 .side {
   overflow-y: auto;
@@ -514,6 +525,16 @@ fieldset {
   }
   .bar .where {
     display: none;
+  }
+  .composer {
+    flex-wrap: wrap;
+  }
+  .composer input {
+    flex: 1 1 100%;
+    order: -1;
+  }
+  .composer .button[type="submit"] {
+    flex: 1;
   }
   .bar strong {
     flex: 1;

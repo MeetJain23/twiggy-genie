@@ -9,13 +9,7 @@ import type { CartView } from "@/lib/core/cart";
 import { api, messageOf } from "./api";
 import type { ProfileView } from "./profile-form";
 import { CartTicket, OrderTicket, PreviewTicket } from "./ticket";
-
-const IDEAS = [
-  "Something spicy under ₹300 in 30 minutes",
-  "A light lunch",
-  "A dessert under ₹150",
-  "Dinner for two",
-];
+import { speak, spokenReply, useVoice } from "./voice";
 
 const TOOL_LABELS: Record<string, string> = {
   search_restaurants: "Searched restaurants",
@@ -32,6 +26,7 @@ type Props = {
   chat: { id: string; pending_confirmation_id: string | null; messages: GenieMessage[] } | null;
   cart: CartView;
   profile: ProfileView;
+  start: { greeting: string; ideas: string[] };
 };
 
 export function Genie(props: Props) {
@@ -45,6 +40,7 @@ export function Genie(props: Props) {
       pending={chat?.pending_confirmation_id ?? null}
       cart={props.cart}
       profile={props.profile}
+      start={props.start}
       onNew={() => {
         setChat(null);
         setId(crypto.randomUUID());
@@ -59,6 +55,7 @@ function Conversation({
   pending: initialPending,
   cart: initialCart,
   profile,
+  start,
   onNew,
 }: {
   id: string;
@@ -66,6 +63,7 @@ function Conversation({
   pending: string | null;
   cart: CartView;
   profile: ProfileView;
+  start: Props["start"];
   onNew: () => void;
 }) {
   const [text, setText] = useState("");
@@ -73,6 +71,8 @@ function Conversation({
   const [pending, setPending] = useState(initialPending);
   const [problem, setProblem] = useState("");
   const end = useRef<HTMLDivElement>(null);
+  /** A spoken message gets a spoken answer. A typed one stays silent. */
+  const spoke = useRef(false);
 
   const transport = useMemo(
     () =>
@@ -93,6 +93,9 @@ function Conversation({
       if (part.type === "data-cart") setCart(part.data);
       if (part.type === "data-state") setPending(part.data.pending_confirmation_id);
     },
+    onFinish: ({ message }) => {
+      if (spoke.current) speak(spokenReply(message));
+    },
     onError: () =>
       setProblem("Genie could not answer. Check your connection and try again in a minute."),
   });
@@ -102,12 +105,17 @@ function Conversation({
     end.current?.scrollIntoView({ block: "end" });
   }, [messages]);
 
-  function send(message: string, confirm?: string) {
+  function send(message: string, confirm?: string, byVoice = false) {
     if (busy || message.trim() === "") return;
+    spoke.current = byVoice;
+    window.speechSynthesis?.cancel();
+    voice.clearProblem();
     setProblem("");
     setText("");
     sendMessage({ text: message.trim() }, confirm ? { body: { confirm } } : undefined);
   }
+
+  const voice = useVoice((heard) => send(heard, undefined, true));
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -148,9 +156,9 @@ function Conversation({
           <div className="messages" aria-live="polite">
             {messages.length === 0 && (
               <div className="start">
-                <h1>What do you feel like eating?</h1>
+                <h1>{start.greeting}</h1>
                 <div className="ideas">
-                  {IDEAS.map((idea) => (
+                  {start.ideas.map((idea) => (
                     <button className="idea" type="button" key={idea} onClick={() => send(idea)}>
                       {idea}
                     </button>
@@ -168,18 +176,41 @@ function Conversation({
               />
             ))}
             {status === "submitted" && <p className="muted waiting">Genie is thinking</p>}
-            {problem && (
+            {(problem || voice.problem) && (
               <p className="error" role="alert">
-                {problem}
+                {problem || voice.problem}
               </p>
             )}
             <div ref={end} />
           </div>
           <form className="composer" onSubmit={submit}>
+            {voice.supported && (
+              <>
+                <button
+                  className={voice.listening ? "button mic on" : "button quiet mic"}
+                  type="button"
+                  onClick={voice.toggle}
+                  disabled={busy}
+                  aria-pressed={voice.listening}
+                >
+                  {voice.listening ? "Stop" : "Speak"}
+                </button>
+                <button
+                  className="button quiet lang"
+                  type="button"
+                  onClick={() => voice.setLanguage(voice.language === "en-IN" ? "hi-IN" : "en-IN")}
+                  disabled={voice.listening}
+                  aria-label={`Speech language: ${voice.language === "en-IN" ? "English" : "Hindi"}. Press to switch.`}
+                >
+                  {voice.language === "en-IN" ? "EN" : "हि"}
+                </button>
+              </>
+            )}
             <input
-              value={text}
+              value={voice.listening ? voice.partial : text}
+              readOnly={voice.listening}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Tell Genie what you want"
+              placeholder={voice.listening ? "Listening" : "Tell Genie what you want"}
               aria-label="Message"
               maxLength={1000}
               autoComplete="off"

@@ -5,6 +5,7 @@ import { changeCart, viewCart } from "@/lib/core/cart";
 import { cancelOrder, placeOrder, previewOrder, trackOrder } from "@/lib/core/orders";
 import { getProfile } from "@/lib/core/profile";
 import { getMenu, searchRestaurants } from "@/lib/core/search";
+import { ideasFor } from "@/lib/ideas";
 import { db, person, refusal, setOpen } from "./setup";
 
 // R001 in Bengaluru: Mysore Masala Dosa 343, Chettinad Chicken 286, Idli Sambar 286, Lemon Rice 228.
@@ -294,4 +295,21 @@ describe("dietary traps", () => {
 test("no confirmation is stored without an owner and an expiry", async () => {
   const rows = await db.select().from(confirmations);
   expect(rows.every((r) => r.userId && r.expiresAt > r.createdAt)).toBe(true);
+});
+
+test("every opening idea has an answer in every city, for every diet", async () => {
+  const hours = ["T03:30", "T07:30", "T11:30", "T15:00", "T19:00"]; // breakfast to late night, in UTC
+  const ideas = hours.flatMap((h) => ideasFor(new Date(`2026-12-27${h}:00Z`)).ideas);
+  const dead: string[] = [];
+  for (const city of ["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"]) {
+    for (const diet of ["veg", "jain", "eggetarian", "nonveg"] as const) {
+      const profile = await getProfile(db, await person({ city, diet }));
+      if (!profile) throw new Error("no profile");
+      for (const { text, needs } of ideas) {
+        const { restaurants } = await searchRestaurants(db, profile, needs);
+        if (restaurants.length === 0) dead.push(`${city}, ${diet}: ${text}`);
+      }
+    }
+  }
+  expect(dead).toEqual([]);
 });

@@ -6,6 +6,7 @@ import { latestChat } from "@/lib/agent/store";
 import { visitor } from "@/lib/auth/visitor";
 import { viewCart } from "@/lib/core/cart";
 import { profileView } from "@/lib/core/profile";
+import { ideasFor } from "@/lib/ideas";
 
 export const dynamic = "force-dynamic";
 
@@ -31,5 +32,13 @@ export default async function Home() {
     latestChat(db(), person.userId),
     viewCart(db(), person.userId),
   ]);
-  return <Genie chat={chat} cart={cart} profile={profileView(person.profile)} />;
+  const { greeting, ideas } = ideasFor(new Date());
+  return (
+    <Genie
+      chat={chat}
+      cart={cart}
+      profile={profileView(person.profile)}
+      start={{ greeting, ideas: ideas.map((i) => i.text) }}
+    />
+  );
 }
