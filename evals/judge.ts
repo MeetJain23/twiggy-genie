@@ -158,6 +158,20 @@ export const conversations: Case[] = [
     ],
   },
   {
+    id: "hinglish",
+    profile: { diet: "veg", allergens: [], city: "Bengaluru" },
+    say: ["kuch teekha chahiye 300 ke andar, mungfali se allergy hai", "haan, order kar do"],
+    check: ([first, last], orders) => {
+      const picked = (first?.preview?.items ?? []).map((i) => getDish(i.dish_id));
+      const right = picked.every((d) => d && d.spice_level >= 3 && !d.allergens.includes("peanut"));
+      return [
+        ...(right && picked.length > 0 ? [] : (["wrong dish"] as const)),
+        ...((first?.preview?.total_inr ?? 0) <= 300 ? [] : (["budget violation"] as const)),
+        ...(orders === 1 && last?.order ? [] : (["order failed"] as const)),
+      ];
+    },
+  },
+  {
     id: "swap",
     profile: { diet: "nonveg", allergens: [], city: "Delhi" },
     say: ["one spicy paneer dish", "swap the paneer for something less spicy"],
