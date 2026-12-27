@@ -10,21 +10,24 @@ Twiggy is a fictional food delivery app in six Indian cities. This project gives
 
 Diet, allergy, budget and confirmation rules are enforced in server code, so they hold for every client and do not depend on a prompt.
 
+**Live site:** https://twiggy-genie-two-inky.vercel.app  
+**MCP server:** `https://twiggy-genie-two-inky.vercel.app/mcp`
+
 Built for India AI Open, Round 2 (AI Engineer track).
 
-## Status
+## What works
 
-| Part                               | State                                         |
-| ---------------------------------- | --------------------------------------------- |
-| Commerce core                      | Done and tested                               |
-| MCP server and test token endpoint | Done and tested locally                       |
-| Login, profile and the Genie chat  | In progress                                   |
-| Agent evals                        | Not started, so there are no eval numbers yet |
+- Sign up, set your diet, allergies, city and budget, then order by chatting. Answers stream in, with the list of tools Genie used.
+- The order summary has the restaurant, dishes, total and address. Nothing is ordered until you press **Confirm order** or say a plain yes to that summary.
+- Live order status, cancelling, and preferences that Genie remembers between chats.
+- **Hinglish and Hindi**: "kuch teekha chahiye 300 ke andar", then "haan, order kar do".
+- **Voice**: press **Speak**. Genie reads its answer and the total aloud when you spoke, and stays silent when you typed. It uses the speech engine of the browser, so the button only shows where the browser has one. The browser's maker may process the audio on its servers. This app only receives the text.
+- **Time of day**: the opening question and ideas change between breakfast, lunch, snacks, dinner and late night in India.
 
 ## Get a test token
 
 ```bash
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://twiggy-genie-two-inky.vercel.app/api/eval/token \
   -H "content-type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
@@ -48,7 +51,7 @@ Use the server address with `/mcp` at the end, over Streamable HTTP, and send `A
 {
   "mcpServers": {
     "twiggy": {
-      "url": "http://localhost:3000/mcp",
+      "url": "https://twiggy-genie-two-inky.vercel.app/mcp",
       "headers": { "Authorization": "Bearer twg_..." }
     }
   }
@@ -77,27 +80,27 @@ You need Node 22 or newer and a Postgres database.
 ```bash
 npm ci
 cp .env.example .env.local     # then fill in the values
-set -a; source .env.local; set +a
-npm run db:migrate
-npm run db:seed
+npx tsx --env-file=.env.local db/migrate.ts
+npx tsx --env-file=.env.local db/seed.ts
 npm run dev
 ```
 
+The same commands work in PowerShell.
+
 ## Tests
 
-| Command                 | What it checks                                                | Needs                                                     |
-| ----------------------- | ------------------------------------------------------------- | --------------------------------------------------------- |
-| `npm test`              | Diet and allergy rules, search, delivery time, dataset        | Nothing                                                   |
-| `npm run test:db`       | Carts, confirmations, orders, races                           | `DATABASE_URL` for a seeded database named `twiggy_test`  |
-| `npm run test:contract` | All eight tools over HTTP, with current and older MCP clients | A running server. Set `TWIGGY_URL` to test a deployed one |
-
-| `npm run test:agent` | The chat logic with a scripted model: previews, yes and no, edits, questions, fallbacks | A running server and the same `twiggy_test` database |
+| Command                 | What it checks                                                                          | Needs                                                     |
+| ----------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `npm test`              | Diet and allergy rules, search, delivery time, dataset                                  | Nothing                                                   |
+| `npm run test:db`       | Carts, confirmations, orders, races                                                     | `DATABASE_URL` for a seeded database named `twiggy_test`  |
+| `npm run test:contract` | All eight tools over HTTP, with current and older MCP clients                           | A running server. Set `TWIGGY_URL` to test a deployed one |
+| `npm run test:agent`    | The chat logic with a scripted model: previews, yes and no, edits, questions, fallbacks | A running server and the same `twiggy_test` database      |
 
 None of these call a language model or use any quota.
 
 ## Evals
 
-`npm run evals` plays all 40 sample intents and 6 conversations of our own against a running Genie, using the real model. Set `TWIGGY_URL` to test a deployed one. It needs no keys, because it uses the public test token endpoint.
+`npm run evals` plays all 40 sample intents and 8 conversations of our own against a running Genie, using the real model. Set `TWIGGY_URL` to test a deployed one. It needs no keys, because it uses the public test token endpoint.
 
 - Every task gets a new user. The script answers Genie, says yes to a summary when an order is expected, and then reads the orders from the server.
 - The judge checks dishes against the dataset files, not against what Genie or the server says.

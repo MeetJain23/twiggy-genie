@@ -100,3 +100,9 @@ Placing an order writes the time at which each status is due. Every read works o
 
 - A confirmation proves that this exact cart was previewed. It cannot prove that a person said yes inside someone else's assistant. The tool descriptions and hints ask for that.
 - The dataset does not track allergens such as mustard or sesame, so those users are refused every dish.
+
+## Languages and voice
+
+- `lib/agent/consent.ts` decides in code whether a message is a plain yes or no, in English, Hinglish and Hindi. "haan" is a yes. "haan par do kar do" (yes, but make it two) is not, and goes to the model as an edit.
+- Voice runs in the browser (`components/voice.ts`). Speech becomes text and follows the same path as typing, so every guard applies to it. A spoken yes counts only right after a summary, like a typed one.
+- `lib/ideas.ts` picks the opening question and ideas from the hour in India. No model is involved.
