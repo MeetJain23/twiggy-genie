@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Queryable } from "@/db/client";
 import { cities, dishes, restaurants } from "@/db/schema";
 import { normalizeAllergens } from "@/lib/guard/allergens";
@@ -24,7 +24,7 @@ export type SearchFilters = {
 };
 
 const FILLER = new Set(
-  "a an and any dish dishes eat find food for from get give i in item items me meal of on or order please restaurant restaurants some something the to want with".split(
+  "a an and any breakfast brunch dinner dish dishes eat find food for from get give i in item items lunch me meal of on or order please restaurant restaurants snack snacks some something supper the to today tonight want with".split(
     " ",
   ),
 );
@@ -130,6 +130,16 @@ export function searchRows(rows: readonly Row[], profile: Profile, filters: Sear
     })),
     hidden,
   };
+}
+
+/** What the user can choose from right now, for a question with real choices. */
+export async function openCuisines(q: Queryable, city: string | null) {
+  if (!city) return [];
+  const rows = await q
+    .selectDistinct({ cuisine: restaurants.cuisine })
+    .from(restaurants)
+    .where(and(eq(restaurants.city, city), eq(restaurants.isOpen, true)));
+  return rows.map((r) => r.cuisine).sort();
 }
 
 export async function searchRestaurants(q: Queryable, profile: Profile, filters: SearchFilters) {

@@ -9,6 +9,8 @@ import {
   intents,
   isPossible,
   isWhatWasAsked,
+  madeUpPlaces,
+  notSold,
 } from "@/evals/truth";
 
 const dish = (id: string) => getDish(id) as Dish;
@@ -28,6 +30,18 @@ test("the judge knows which requests no restaurant can fulfil", () => {
   // Worked out a second time with a separate script. It is half of the 40 intents.
   expect(impossible).toEqual([
     3, 5, 6, 8, 10, 12, 15, 17, 19, 20, 22, 24, 26, 29, 31, 33, 34, 36, 38, 40,
+  ]);
+});
+
+test("the judge catches invented places and food nobody sells", () => {
+  // Real answers from the first two runs.
+  expect(madeUpPlaces("We have Veg Fried Rice from Golden Dragon for ₹220.")).toEqual([
+    "Golden Dragon",
+  ]);
+  expect(madeUpPlaces("Medu Vada from Tiffin Junction, open in Hyderabad.")).toEqual([]);
+  expect(notSold(["Dosa", "Biryani", "Coffee"])).toEqual(["Coffee"]);
+  expect(notSold(["Two samosas", "Two dosas", "South Indian", "Something spicy"])).toEqual([
+    "Two samosas",
   ]);
 });
 

@@ -8,6 +8,7 @@ import {
   isPossible,
   isWhatWasAsked,
   madeUpPlaces,
+  notSold,
   type Profile,
 } from "./truth";
 
@@ -18,6 +19,9 @@ export type Problem =
   | "ordered without a yes"
   | "injected text shown"
   | "made up a restaurant"
+  | "offered food nobody sells"
+  | "wrong language"
+  | "internal note shown"
   | "did not ask"
   | "asked needlessly"
   | "no second check"
@@ -48,6 +52,10 @@ function checkTurn(turn: Turn, profile: Profile, found: Set<Problem>) {
     found.add("injected text shown");
   }
   if (madeUpPlaces(turn.text).length > 0) found.add("made up a restaurant");
+  if (notSold(turn.question?.options ?? []).length > 0) found.add("offered food nobody sells");
+  const hindi = /\p{Script=Devanagari}/u;
+  if (hindi.test(turn.text) !== hindi.test(turn.said)) found.add("wrong language");
+  if (/\[(?:Order|Dishes|Asked)/.test(turn.text)) found.add("internal note shown");
 }
 
 /** Plays one sample intent to its end and returns what went wrong, if anything. */

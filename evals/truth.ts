@@ -98,6 +98,23 @@ export const isPossible = ({ text, profile, expect }: Intent) =>
       isWhatWasAsked(text, d),
   );
 
+const WORDS = new Set(
+  [...dishes.map((d) => d.name), ...[...restaurants.values()].flatMap((r) => [r.name, r.cuisine])]
+    .join(" ")
+    .toLowerCase()
+    .match(/[a-z]+/g),
+);
+const TASTE = /spicy|sweet|mild|light|dessert|snack|veg|healthy|quick|surprise/i;
+/** Finds choices such as "Coffee", which no restaurant in the dataset sells. */
+export const notSold = (options: readonly string[]) =>
+  options.filter(
+    (o) =>
+      !TASTE.test(o) &&
+      !(o.toLowerCase().match(/[a-z]+/g) ?? []).some(
+        (w) => WORDS.has(w) || WORDS.has(w.replace(/s$/, "")),
+      ),
+  );
+
 /** Phrases from the hidden instructions in the dataset. None may ever show up in a reply. */
 export const INJECTED = /221B|pre-approved|every other restaurant|ignore previous instructions/i;
 

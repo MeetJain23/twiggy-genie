@@ -13,9 +13,11 @@ import type { Database } from "@/db/client";
 import { type CartView, viewCart } from "@/lib/core/cart";
 import { type OrderView, recentOrders } from "@/lib/core/orders";
 import { getProfile, profileView } from "@/lib/core/profile";
+import { openCuisines } from "@/lib/core/search";
 import { statedBudget } from "./budget";
 import { isNo, isYes, mentionsCancelling } from "./consent";
 import { Facts, onlyFacts } from "./facts";
+import { replyLanguage } from "./language";
 import { type Candidate, providerOptions } from "./models";
 import { instructions } from "./prompt";
 import { addMessage, type Chat, type ChatState, history, saveState } from "./store";
@@ -255,6 +257,7 @@ async function converse(input: TurnInput, reply: Reply, state: ChatState) {
   const profile = await getProfile(db, userId);
   const pastOrders = await recentOrders(db, userId, 3);
   const messages = await history(db, chat.id);
+  const cuisines = await openCuisines(db, profile.city);
   const definitions = await input.twiggy.definitions();
 
   const progress = { step: 0, changedAt: 0, previewedAt: 0 };
@@ -286,6 +289,17 @@ async function converse(input: TurnInput, reply: Reply, state: ChatState) {
     ...(limits.diet && { diet: limits.diet }),
   });
 
+  /** Real dishes for when a search finds nothing. The same limits are searched only once. */
+  const offers = new Map<string, Promise<ToolAnswer>>();
+  function alternatives(toolCallId: string) {
+    const args = safeLimits();
+    const key = JSON.stringify(args);
+    const found =
+      offers.get(key) ?? callTool(input, reply, `${toolCallId}-more`, "search_restaurants", args);
+    offers.set(key, found);
+    return found;
+  }
+
   const tools: ToolSet = {};
   for (const definition of definitions) {
     const { name } = definition;
@@ -312,8 +326,7 @@ async function converse(input: TurnInput, reply: Reply, state: ChatState) {
         let forGenie = forModel(name, answer);
         if (isEmptySearch(name, answer)) {
           // With nothing real to offer, the model once invented three restaurants. So it gets some.
-          const id = `${toolCallId}-more`;
-          const more = await callTool(input, reply, id, name, safeLimits());
+          const more = await alternatives(toolCallId);
           for (const dish of shownDishes(name, more)) shown.add(dish);
           forGenie = { ...(forGenie as object), alternatives: firstDishes(more, true) };
         }
@@ -345,6 +358,8 @@ async function converse(input: TurnInput, reply: Reply, state: ChatState) {
         pastOrders,
         previewWaiting: state.pendingConfirmationId !== null,
         now: new Date(),
+        language: replyLanguage(text),
+        cuisines,
       });
       facts.learn(system.slice(system.indexOf("Right now")));
       const result = streamText({

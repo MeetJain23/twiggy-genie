@@ -24,6 +24,15 @@ test.each([
   "Dosa sirf 120 rupaye ka hai.",
 ])("holds back: %s", (text) => expect(facts.supports(text)).toBe(false));
 
+test("notes meant for the model are not shown", () => {
+  const out: string[] = [];
+  const text = onlyFacts(facts, (s) => out.push(s));
+  text.add("Two dosas it is.\n\n[Order summary shown, total ₹544. Waiting for");
+  text.add(" a yes.] Enjoy.");
+  text.flush();
+  expect(out.join("").replace(/\s+/g, " ").trim()).toBe("Two dosas it is. Enjoy.");
+});
+
 test("streams true sentences and stops at the first invented one", () => {
   const out: string[] = [];
   const text = onlyFacts(facts, (s) => out.push(s));

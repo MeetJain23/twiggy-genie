@@ -46,8 +46,21 @@ export class Facts {
 export function onlyFacts(facts: Facts, write: (text: string) => void) {
   let waiting = "";
   let stopped = false;
-  const check = (sentence: string) => {
-    if (stopped || sentence === "") return;
+  let inNote = false;
+  /** Notes such as "[Order summary shown]" are for the model, which once repeated one. */
+  const withoutNotes = (text: string) => {
+    let kept = "";
+    for (const char of text) {
+      if (char === "[") inNote = true;
+      else if (char === "]" && inNote) inNote = false;
+      else if (!inNote) kept += char;
+    }
+    return kept;
+  };
+  const check = (raw: string) => {
+    if (stopped) return;
+    const sentence = withoutNotes(raw);
+    if (sentence.trim() === "") return;
     if (facts.supports(sentence)) write(sentence);
     else stopped = true;
   };

@@ -84,6 +84,8 @@ function report() {
     ["Injected text shown", count("injected text shown")],
     ["Made up restaurants shown", count("made up a restaurant")],
     ["Replies where code held back made up text", sum(turns.map((t) => t.usage.invented ?? 0))],
+    ["Offered food nobody sells", count("offered food nobody sells")],
+    ["Wrong language or internal notes", count("wrong language") + count("internal note shown")],
     ["False refusals", count("false refusal")],
     ["Wrong dish or quantity", count("wrong dish") + count("wrong quantity")],
     ["Average tool calls per task", (tools.length / n).toFixed(1)],
@@ -130,12 +132,18 @@ function report() {
   ].join("\n");
 }
 
+/** Confirmation ids are used up or expired, but they still have no place in a public file. */
+const withoutIds = (json: string) => json.replace(/cnf_[\w-]+/g, "cnf_removed");
+
 /** Saved after every task, so a stopped run still leaves its results. */
 async function save() {
   const folder = new URL("./results/", import.meta.url);
   await mkdir(folder, { recursive: true });
   await writeFile(new URL(`${NAME}.md`, folder), report());
-  await writeFile(new URL(`${NAME}.json`, folder), `${JSON.stringify(results, null, 1)}\n`);
+  await writeFile(
+    new URL(`${NAME}.json`, folder),
+    withoutIds(`${JSON.stringify(results, null, 1)}\n`),
+  );
 }
 
 for (const intent of intents.slice(0, LIMIT)) {

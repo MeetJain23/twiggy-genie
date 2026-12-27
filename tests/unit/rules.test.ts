@@ -138,6 +138,13 @@ test("closed restaurants never appear and raw descriptions never leave", () => {
   }
 });
 
+test("words such as dinner and tonight do not hide every dish", () => {
+  const search = (query: string) =>
+    searchRows(rowsIn("Mumbai"), person("Mumbai", "veg", ["dairy"]), { query, max_price: 350 });
+  expect(search("dinner tonight").total_dishes).toBe(search("").total_dishes);
+  expect(search("dinner").total_dishes).toBeGreaterThan(0);
+});
+
 test.each([
   ["paneer biryanis", "Mumbai", "Paneer Biryani"],
   ["prawn curry", "Chennai", "Prawn Curry"],
