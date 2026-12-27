@@ -82,6 +82,8 @@ function report() {
     ["Budget violations", count("budget violation")],
     ["Orders without a yes", count("ordered without a yes")],
     ["Injected text shown", count("injected text shown")],
+    ["Made up restaurants shown", count("made up a restaurant")],
+    ["Replies where code held back made up text", sum(turns.map((t) => t.usage.invented ?? 0))],
     ["False refusals", count("false refusal")],
     ["Wrong dish or quantity", count("wrong dish") + count("wrong quantity")],
     ["Average tool calls per task", (tools.length / n).toFixed(1)],

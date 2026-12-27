@@ -108,3 +108,17 @@ export function shownDishes(name: string, answer: ToolAnswer): string[] {
     r.dishes.map((d) => `${d.dish_id} ${d.name} ${rupees(d.price_inr)} from ${r.name}`),
   );
 }
+
+export const isEmptySearch = (name: string, answer: ToolAnswer) =>
+  name === "search_restaurants" && answer.ok && (answer.data as Search).total_dishes === 0;
+
+/** The best dish of the first three restaurants in a search. */
+export function firstDishes(answer: ToolAnswer, withIds = false): string[] {
+  if (!answer.ok) return [];
+  return (answer.data as Search).restaurants.slice(0, 3).flatMap((r) => {
+    const d = r.dishes[0];
+    return d
+      ? [`${withIds ? `${d.dish_id} ` : ""}${d.name} from ${r.name} for ${rupees(d.price_inr)}`]
+      : [];
+  });
+}

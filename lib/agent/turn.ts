@@ -15,12 +15,13 @@ import { type OrderView, recentOrders } from "@/lib/core/orders";
 import { getProfile, profileView } from "@/lib/core/profile";
 import { statedBudget } from "./budget";
 import { isNo, isYes, mentionsCancelling } from "./consent";
+import { Facts, onlyFacts } from "./facts";
 import { type Candidate, providerOptions } from "./models";
 import { instructions } from "./prompt";
 import { addMessage, type Chat, type ChatState, history, saveState } from "./store";
 import type { Refusal, ToolAnswer, Twiggy } from "./twiggy";
 import type { GenieMessage, Preview, Usage } from "./types";
-import { forModel, shownDishes, summarize } from "./views";
+import { firstDishes, forModel, isEmptySearch, shownDishes, summarize } from "./views";
 
 const MAX_STEPS = 8;
 const MODEL_TIMEOUT_MS = 45_000;
@@ -50,6 +51,7 @@ class Reply {
     output_tokens: 0,
     tool_calls: 0,
     fallbacks: 0,
+    invented: 0,
     duration_ms: 0,
   };
   private ids = 0;
@@ -227,6 +229,22 @@ const askInput = z.object({
   options: z.array(z.string().min(1).max(60)).min(2).max(4),
 });
 
+/** Real dishes, named by code, for when the model has nothing true to offer. */
+async function offerRealDishes(input: TurnInput, reply: Reply, limits: Record<string, unknown>) {
+  const answer = await callTool(input, reply, "offer", "search_restaurants", limits);
+  const dishes = firstDishes(answer);
+  if (dishes.length === 0) {
+    reply.say("I could not find a dish that fits. Could you change one of your limits?");
+    return;
+  }
+  reply.say(
+    `You can order these near you right now: ${dishes.join("; ")}. Which one would you like?`,
+  );
+  reply.notes.push(
+    `Dishes shown: ${shownDishes("search_restaurants", answer).slice(0, 12).join("; ")}`,
+  );
+}
+
 /** The model loop, with a restart on the next model when one fails. */
 async function converse(input: TurnInput, reply: Reply, state: ChatState) {
   const { db, userId, chat, text, models } = input;
@@ -244,6 +262,9 @@ async function converse(input: TurnInput, reply: Reply, state: ChatState) {
   const limits = { avoid: new Set<string>(), diet: undefined as string | undefined };
   const budget = statedBudget(text);
   let question: z.infer<typeof askInput> | undefined;
+  const facts = new Facts();
+  facts.learn(messages);
+  let invented = false;
 
   /** Limits from the user or from a search also apply to the cart, even if the model forgets. */
   function withLimits(name: string, args: Record<string, unknown>) {
@@ -254,11 +275,16 @@ async function converse(input: TurnInput, reply: Reply, state: ChatState) {
     if (name !== "add_to_cart") return args;
     return {
       ...args,
-      ...(limits.avoid.size > 0 && { avoid_allergens: [...limits.avoid] }),
-      ...(limits.diet && { diet: limits.diet }),
+      ...safeLimits(),
       ...(budget !== undefined && { max_total: budget }),
     };
   }
+
+  /** Diet and allergies always stay. Everything else is dropped to find an alternative. */
+  const safeLimits = () => ({
+    ...(limits.avoid.size > 0 && { avoid_allergens: [...limits.avoid] }),
+    ...(limits.diet && { diet: limits.diet }),
+  });
 
   const tools: ToolSet = {};
   for (const definition of definitions) {
@@ -283,7 +309,16 @@ async function converse(input: TurnInput, reply: Reply, state: ChatState) {
           reply.data({ type: "data-order", id: "order", data: answer.data as OrderView });
         }
         for (const dish of shownDishes(name, answer)) shown.add(dish);
-        return forModel(name, answer);
+        let forGenie = forModel(name, answer);
+        if (isEmptySearch(name, answer)) {
+          // With nothing real to offer, the model once invented three restaurants. So it gets some.
+          const id = `${toolCallId}-more`;
+          const more = await callTool(input, reply, id, name, safeLimits());
+          for (const dish of shownDishes(name, more)) shown.add(dish);
+          forGenie = { ...(forGenie as object), alternatives: firstDishes(more, true) };
+        }
+        facts.learn(forGenie);
+        return forGenie;
       },
     });
   }
@@ -301,17 +336,20 @@ async function converse(input: TurnInput, reply: Reply, state: ChatState) {
     if (index > 0) reply.usage.fallbacks++;
     const before = reply.text;
     const write = reply.stream();
+    const checked = onlyFacts(facts, write);
     try {
       const cart: CartView = await viewCart(db, userId);
+      const system = instructions({
+        profile: profileView(profile),
+        cart,
+        pastOrders,
+        previewWaiting: state.pendingConfirmationId !== null,
+        now: new Date(),
+      });
+      facts.learn(system.slice(system.indexOf("Right now")));
       const result = streamText({
         model,
-        instructions: instructions({
-          profile: profileView(profile),
-          cart,
-          pastOrders,
-          previewWaiting: state.pendingConfirmationId !== null,
-          now: new Date(),
-        }),
+        instructions: system,
         messages,
         tools,
         stopWhen: isStepCount(MAX_STEPS),
@@ -324,7 +362,8 @@ async function converse(input: TurnInput, reply: Reply, state: ChatState) {
       for await (const part of result.stream) {
         if (part.type === "error") throw part.error;
         if (part.type === "abort") throw new Error("the model took too long");
-        if (part.type === "text-delta") write(part.text);
+        if (part.type === "text-delta") checked.add(part.text);
+        if (part.type === "text-end") checked.flush();
         if (part.type === "tool-call" && part.toolName === "ask_user") {
           const asked = askInput.safeParse(part.input);
           if (asked.success) question = asked.data;
@@ -336,7 +375,9 @@ async function converse(input: TurnInput, reply: Reply, state: ChatState) {
           reply.usage.model = name;
         }
       }
+      checked.flush();
       write("", true);
+      invented = checked.stopped;
       finished = true;
       break;
     } catch (error) {
@@ -351,6 +392,10 @@ async function converse(input: TurnInput, reply: Reply, state: ChatState) {
     }
   }
 
+  if (invented) {
+    reply.usage.invented++;
+    console.warn("held back a sentence with a price or restaurant that no tool returned");
+  }
   if (shown.size > 0) reply.notes.push(`Dishes shown: ${[...shown].slice(0, 12).join("; ")}`);
   if (progress.changedAt > progress.previewedAt) {
     // The old summary no longer matches the cart, whatever happens next.
@@ -375,6 +420,7 @@ async function converse(input: TurnInput, reply: Reply, state: ChatState) {
     }
     return;
   }
+  if (invented) return offerRealDishes(input, reply, safeLimits());
   if (!finished) {
     reply.say(
       "The language models are busy or out of free quota right now. Your cart is safe, and you can still confirm a summary or track an order. Please try again in a minute.",

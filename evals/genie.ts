@@ -68,6 +68,7 @@ export class Customer {
         output_tokens: 0,
         tool_calls: 0,
         fallbacks: 0,
+        invented: 0,
         duration_ms: 0,
       },
       seconds: (performance.now() - started) / 1000,

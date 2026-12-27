@@ -21,6 +21,8 @@ export type Usage = {
   output_tokens: number;
   tool_calls: number;
   fallbacks: number;
+  /** Replies in which code held back an invented price or restaurant. */
+  invented: number;
   duration_ms: number;
 };
 

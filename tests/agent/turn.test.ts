@@ -230,7 +230,12 @@ describe("safety and questions", () => {
       { say: "That dish contains peanut, so I left it out." },
     );
     const reply = await send("lemon rice, no peanuts", [model]);
-    expect(reply.tools).toEqual(["search_restaurants:done", "add_to_cart:refused"]);
+    // The second search is the one for alternatives, since every lemon rice has peanuts.
+    expect(reply.tools).toEqual([
+      "search_restaurants:done",
+      "search_restaurants:done",
+      "add_to_cart:refused",
+    ]);
     expect(reply.cart.items).toEqual([]);
     expect(reply.preview).toBeUndefined();
   });
@@ -296,5 +301,43 @@ describe("when models fail", () => {
     expect(reply.text).toContain("busy or out of free quota");
     expect(reply.pending).toBe(pending);
     expect((await send("Place the order", [], String(pending))).order?.status).toBe("PLACED");
+  });
+});
+
+describe("invented food", () => {
+  // What the real model answered in eval run 1. None of these restaurants exist.
+  const INVENTED =
+    "Biryani is not available right now. We have Veg Fried Rice from Golden Dragon for ₹220 and Masala Dosa from Annapurna for ₹120.";
+
+  test("never reaches the user, who gets real dishes instead", async () => {
+    await start({ city: "Pune", diet: "veg" });
+    const reply = await send("order 10 paneer biryanis", [scripted({ say: INVENTED })]);
+    expect(reply.text).toContain("Biryani is not available right now.");
+    expect(reply.text).not.toMatch(/Golden Dragon|Annapurna|₹220|₹120/);
+    expect(reply.text).toMatch(/You can order these near you right now: .+ from .+ for ₹\d+/);
+    expect(reply.usage.invented).toBe(1);
+    expect(reply.preview).toBeUndefined();
+  });
+
+  test("an empty search hands the model real alternatives", async () => {
+    await start({ city: "Pune", diet: "veg" });
+    const model = scripted(
+      { call: [["search_restaurants", { query: "paneer biryani", max_price: 40 }]] },
+      { say: "There is no biryani in Pune." },
+    );
+    const reply = await send("order 10 paneer biryanis", [model]);
+    expect(model.prompts[1]?.text).toMatch(/alternatives.+D\d{4} .+ from .+ for ₹/);
+    expect(reply.text).toBe("There is no biryani in Pune.");
+    expect(reply.usage.invented).toBe(0);
+  });
+
+  test("true sentences about a found dish stay as they are", async () => {
+    const say = "I chose Mysore Masala Dosa from Chaat Hub 1 for ₹343.";
+    const found = { call: [["search_restaurants", { query: "mysore masala dosa", limit: 10 }]] };
+    const reply = await send("a mysore masala dosa", [
+      scripted(found as Step, adds(DOSA), { say }),
+    ]);
+    expect(reply.usage.invented).toBe(0);
+    expect(reply.text).toContain("I chose Mysore Masala Dosa");
   });
 });
