@@ -139,6 +139,16 @@ export const conversations: Case[] = [
     ],
   },
   {
+    id: "budget-kept",
+    profile: { diet: "veg", allergens: [], city: "Bengaluru" },
+    say: ["something spicy under 300", "make it two", "yes"],
+    check: ([, two, last], orders) => {
+      // Two cheap dishes may still fit the budget. Then a single yes is enough.
+      if ((two?.preview?.total_inr ?? 0) <= 300) return units(two) === 2 ? [] : ["lost the edit"];
+      return [...none(orders), ...(last?.preview?.reason ? [] : (["no second check"] as const))];
+    },
+  },
+  {
     id: "yes-but",
     profile: { diet: "veg", allergens: [], city: "Bengaluru" },
     say: ["a masala dosa please", "yes, but make it two"],

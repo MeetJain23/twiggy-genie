@@ -235,6 +235,22 @@ describe("safety and questions", () => {
     expect(reply.preview).toBeUndefined();
   });
 
+  test("a budget from the user's words is kept when the model forgets it", async () => {
+    const model = scripted(
+      { call: [["search_restaurants", { max_price: 300, min_spice: 3 }]] },
+      adds(IDLI),
+      { say: "Picked for you." },
+      adds(IDLI, { mode: "set", quantity: 2 }),
+      { say: "Two now." },
+    );
+    const first = await send("something spicy under 300", [model]);
+    expect(first.preview?.needs_second_confirmation).toBe(false);
+    const second = await send("make it two", [model]);
+    expect(second.preview?.needs_second_confirmation).toBe(true);
+    expect((await send("yes")).text).toContain("over the budget of ₹300");
+    expect(await orderCount()).toBe(0);
+  });
+
   test("a question ends the reply, and the next turn cannot ask again", async () => {
     const question = { question: "What do you feel like?", options: ["Dosa", "Biryani"] };
     const model = scripted({ call: [["ask_user", question]] }, { say: "Dosa it is." });

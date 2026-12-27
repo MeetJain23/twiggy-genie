@@ -13,6 +13,7 @@ import type { Database } from "@/db/client";
 import { type CartView, viewCart } from "@/lib/core/cart";
 import { type OrderView, recentOrders } from "@/lib/core/orders";
 import { getProfile, profileView } from "@/lib/core/profile";
+import { statedBudget } from "./budget";
 import { isNo, isYes, mentionsCancelling } from "./consent";
 import { type Candidate, providerOptions } from "./models";
 import { instructions } from "./prompt";
@@ -241,9 +242,10 @@ async function converse(input: TurnInput, reply: Reply, state: ChatState) {
   const progress = { step: 0, changedAt: 0, previewedAt: 0 };
   const shown = new Set<string>();
   const limits = { avoid: new Set<string>(), diet: undefined as string | undefined };
+  const budget = statedBudget(text);
   let question: z.infer<typeof askInput> | undefined;
 
-  /** Limits given in a search also apply to what is added afterwards, even if the model forgets. */
+  /** Limits from the user or from a search also apply to the cart, even if the model forgets. */
   function withLimits(name: string, args: Record<string, unknown>) {
     if (name === "search_restaurants" || name === "get_menu" || name === "add_to_cart") {
       for (const a of (args.avoid_allergens as string[] | undefined) ?? []) limits.avoid.add(a);
@@ -254,6 +256,7 @@ async function converse(input: TurnInput, reply: Reply, state: ChatState) {
       ...args,
       ...(limits.avoid.size > 0 && { avoid_allergens: [...limits.avoid] }),
       ...(limits.diet && { diet: limits.diet }),
+      ...(budget !== undefined && { max_total: budget }),
     };
   }
 

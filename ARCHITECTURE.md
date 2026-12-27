@@ -65,7 +65,7 @@ One request to `/api/chat` is one turn (`lib/agent/turn.ts`):
 
 **Ask or act.** The model acts when it knows what kind of food is wanted, and calls `ask_user` when it does not. Code ends the turn at that question and does not offer `ask_user` on the next turn, so there is one question per request.
 
-**Limits.** An allergy or diet that the model passes to a search is also added to every later `add_to_cart` in that turn, even if the model forgets it.
+**Limits.** An allergy or diet that the model passes to a search is also added to every later `add_to_cart` in that turn, even if the model forgets it. A budget such as "under 300" is read from the user's own words by code (`lib/agent/budget.ts`) and saved on the cart.
 
 **Models.** Free models are tried in order. If one fails before it has said anything, the turn starts again on the next one, with plain chat text and the cart as saved in Postgres. Unfinished tool calls are never passed to another model. If all fail, confirming, tracking and MCP still work.
 
