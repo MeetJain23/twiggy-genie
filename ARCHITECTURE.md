@@ -67,6 +67,8 @@ One request to `/api/chat` is one turn (`lib/agent/turn.ts`):
 
 **Limits.** An allergy or diet that the model passes to a search is also added to every later `add_to_cart` in that turn, even if the model forgets it. A budget such as "under 300" is read from the user's own words by code (`lib/agent/budget.ts`) and saved on the cart.
 
+**Facts.** Code reads each sentence of the model before the user does (`lib/agent/facts.ts`). A price or restaurant that no tool returned stops the text, and code offers real dishes instead. A search that finds nothing also brings back real alternatives, with diet and allergies still applied.
+
 **Models.** Free models are tried in order. If one fails before it has said anything, the turn starts again on the next one, with plain chat text and the cart as saved in Postgres. Unfinished tool calls are never passed to another model. If all fail, confirming, tracking and MCP still work.
 
 **Memory.** Past orders are part of the instructions, so "my usual" works without extra calls.

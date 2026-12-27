@@ -31,3 +31,9 @@ Suppose Genie shows a summary, the user asks how long it takes, and Genie answer
 ## The live site does not use the database owner
 
 Migrations need the owner. The website does not. It uses a role that can read the menu, and read and write users, carts and orders. A break in would still expose that data, but could not change prices or drop tables.
+
+## Invented food is stopped in code, not only in the prompt
+
+The prompt always said to mention only what a tool returned. In the first eval run the model still invented three restaurants with prices. Now each sentence is checked before it is shown. A price, or a name after "from" or "at", must appear in a tool answer, the conversation or the user's own words. If not, the rest of the text is dropped and code offers real dishes.
+
+The cost is that text appears one sentence at a time instead of word by word. The check does not catch every possible invention, such as a dish named without a price or a restaurant. That is acceptable, because the cart and the order summary never come from the model's text.
