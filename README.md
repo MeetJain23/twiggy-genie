@@ -15,6 +15,8 @@ Diet, allergy, budget and confirmation rules are enforced in server code, so the
 
 Built for India AI Open, Round 2 (AI Engineer track).
 
+![Genie answers a Hinglish request with a spicy dish under 300 rupees and waits for a yes](docs/images/genie-hinglish.png)
+
 ## What works
 
 - Sign up, set your diet, allergies, city and budget, then order by chatting. Answers stream in, with the list of tools Genie used.
@@ -23,6 +25,8 @@ Built for India AI Open, Round 2 (AI Engineer track).
 - **Hinglish and Hindi**: "kuch teekha chahiye 300 ke andar", then "haan, order kar do".
 - **Voice**: press **Speak**. Genie reads its answer and the total aloud when you spoke, and stays silent when you typed. It uses the speech engine of the browser, so the button only shows where the browser has one. The browser's maker may process the audio on its servers. This app only receives the text.
 - **Time of day**: the opening question and ideas change between breakfast, lunch, snacks, dinner and late night in India.
+
+![The order after a yes, with its live status](docs/images/genie-live-order.png)
 
 ## Get a test token
 
@@ -50,6 +54,10 @@ npx @modelcontextprotocol/inspector --web --transport http \
   --server-url https://twiggy-genie-two-inky.vercel.app/mcp \
   --header "Authorization: Bearer twg_..."
 ```
+
+The live server in MCP Inspector, with all eight tools and a real search:
+
+![MCP Inspector connected to the live server, showing eight tools and dosa results](docs/images/mcp-inspector.png)
 
 **Claude Code:**
 
